@@ -8,8 +8,10 @@ describe("categoryDisplayKind", () => {
   it("passes through an explicit kind when set", () => {
     expect(categoryDisplayKind({ kind: "income", full_path: "Software" })).toBe("income");
     expect(categoryDisplayKind({ kind: "transfer", full_path: "Anything" })).toBe("transfer");
-    // an explicit kind wins even if it disagrees with the path-derived kind
-    expect(categoryDisplayKind({ kind: "expense", full_path: "Credit card payment" })).toBe("expense");
+    // A path the map already marks non-expense stays off the P&L even if a stale
+    // import stamped kind = expense. An explicit kind still wins when the path is expense.
+    expect(categoryDisplayKind({ kind: "expense", full_path: "Credit card payment" })).toBe("transfer");
+    expect(categoryDisplayKind({ kind: "liability", full_path: "Custom note" })).toBe("liability");
   });
 
   it("derives the kind from full_path when kind is null (QB import gap)", () => {

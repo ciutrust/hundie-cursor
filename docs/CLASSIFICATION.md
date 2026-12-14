@@ -87,7 +87,7 @@ Some categories move money or stage reclassification — they must **not** infla
 
 **Where exclusion does NOT apply:** category breakdown rows, category × month matrix (transfers show in their own row — correct for drill-down).
 
-**QuickBooks alignment:** QB export skips Credit Card Payments and account-to-account transfers. Hundie classifies checking-side payment rows as `Credit card payment` so they stay out of expense roll-ups while remaining searchable.
+**QuickBooks alignment:** QB export skips Credit Card Payments and account-to-account transfers. Hundie classifies checking-side payment rows as `Credit card payment` (and records which card was paid) so they stay out of expense roll-ups while remaining searchable. Hundie keeps its own category names and maps them to QBO accounts (`/categories`, `/reports/qbo-export`). `BHG Loan` (was CNB Loan), `Ford Motor Credit - F150`, `Ford Focus`, and `NP Alejandro Siqueira` are liabilities. `2023 F-150 Lightning` is capital. Split a loan draft into principal and interest with the Loan button.
 
 ### Refunds & credits — import behavior (C2, since 0.2.2)
 

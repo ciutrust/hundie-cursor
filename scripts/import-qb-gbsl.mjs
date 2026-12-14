@@ -41,6 +41,30 @@ function chunk(items, size) {
   return chunks;
 }
 
+const argv = process.argv.slice(2).filter((arg) => arg !== "--dry-run" && arg !== "--link-ledger");
+const dryRun = process.argv.includes("--dry-run");
+const linkLedger = process.argv.includes("--link-ledger");
+const csvPath = argv[0] ? resolve(argv[0]) : DEFAULT_CSV;
+if (!existsSync(csvPath)) {
+  console.error(`CSV not found: ${csvPath}`);
+  console.error("Usage: node scripts/import-qb-gbsl.mjs [--dry-run] [--link-ledger] [path/to/export.csv]");
+  process.exit(1);
+}
+
+const csvText = readFileSync(csvPath, "utf8");
+const parsed = parseQuickBooksCsv(csvText);
+
+console.log(`Parsed ${basename(csvPath)}`);
+console.log(`  Payment accounts: ${parsed.paymentAccounts.length}`);
+console.log(`  Categories: ${parsed.categoryNames.length}`);
+console.log(`  Training expenses: ${parsed.expenses.length}`);
+
+if (dryRun) {
+  console.log("Dry run: parsed only, nothing written.");
+  console.log("Re-run without --dry-run to upsert categories and qb_training_expenses.");
+  process.exit(0);
+}
+
 const env = loadEnv();
 const url = env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
@@ -55,21 +79,7 @@ if (!serviceKey) {
   process.exit(1);
 }
 
-const csvPath = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_CSV;
-if (!existsSync(csvPath)) {
-  console.error(`CSV not found: ${csvPath}`);
-  console.error("Usage: npm run import:qb-gbsl [path/to/export.csv]");
-  process.exit(1);
-}
-
 const supabase = createClient(url, serviceKey);
-const csvText = readFileSync(csvPath, "utf8");
-const parsed = parseQuickBooksCsv(csvText);
-
-console.log(`Parsed ${basename(csvPath)}`);
-console.log(`  Payment accounts: ${parsed.paymentAccounts.length}`);
-console.log(`  Categories: ${parsed.categoryNames.length}`);
-console.log(`  Training expenses: ${parsed.expenses.length}`);
 
 const { data: entity, error: entityError } = await supabase
   .from("entities")
@@ -171,3 +181,14 @@ console.log(`Import complete for ${entity.name}`);
 console.log(`  Categories upserted: ${categoryTree.length}`);
 console.log(`  Rows processed: ${inserted}`);
 console.log(`  Total training expenses in DB: ${count}`);
+
+if (linkLedger) {
+  const { spawnSync } = await import("node:child_process");
+  console.log("Writing QBO match keys from the refreshed training rows…");
+  const result = spawnSync(
+    process.execPath,
+    [resolve(__dirname, "apply-qb-categories-to-ledger.mjs"), "--apply", "--links-only", "--from", "2000-01-01", "--to", "2100-01-01"],
+    { stdio: "inherit" },
+  );
+  process.exit(result.status ?? 1);
+}

@@ -18,6 +18,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dateAmountKeys, pickBestMatch } from "./lib/qb-match.mjs";
+import { qboTxnRef } from "./lib/qbo-txn-ref.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, "..");
@@ -53,6 +54,7 @@ const toDate = argValue("--to") ?? "2026-07-01";
 const accountSlug = argValue("--account");
 const qbSource = argValue("--qb-source");
 const dateSlackDays = Number(argValue("--date-slack") ?? (accountSlug === "cap-one-quicksilver-claudia" ? "5" : "0"));
+const linksOnly = args.includes("--links-only");
 
 const env = loadEnv();
 const url = env.NEXT_PUBLIC_SUPABASE_URL;
@@ -147,7 +149,7 @@ async function fetchAllQbRows() {
   while (true) {
     let query = supabase
       .from("qb_training_expenses")
-      .select("transaction_date, amount, vendor_name, description, category_id, category_name, source_account")
+      .select("transaction_date, amount, vendor_name, description, category_id, category_name, source_account, transaction_num")
       .eq("entity_id", entity.id)
       .gte("transaction_date", fromDate)
       .lt("transaction_date", toDate)
@@ -296,9 +298,30 @@ const results = {
   byCategory: new Map(),
 };
 const updates = [];
+const linkWrites = [];
+
+function linkFrom(card, best) {
+  return {
+    transaction_id: card.id,
+    qbo_company: entitySlug,
+    qbo_source_account: best.qb.source_account ?? null,
+    qbo_category: best.qb.category_name ?? null,
+    qbo_txn_ref: qboTxnRef({
+      transactionDate: best.qb.transaction_date,
+      amount: best.qb.amount,
+      sourceAccount: best.qb.source_account,
+      transactionNum: best.qb.transaction_num,
+    }),
+    qbo_matched_at: new Date().toISOString(),
+  };
+}
 
 for (const card of categorizedRows) {
-  if (consumeMatch(card)) results.reservedQbo += 1;
+  const best = consumeMatch(card);
+  if (best) {
+    results.reservedQbo += 1;
+    linkWrites.push(linkFrom(card, best));
+  }
 }
 
 for (const card of uncategorizedRows) {
@@ -313,6 +336,9 @@ for (const card of uncategorizedRows) {
   if (best.score < 14) results.lowConfidence += 1;
   if (best.qb.category_name === "Ask My Accountant") results.cpaReview += 1;
   results.byCategory.set(best.qb.category_name, (results.byCategory.get(best.qb.category_name) ?? 0) + 1);
+
+  linkWrites.push(linkFrom(card, best));
+  if (linksOnly) continue;
 
   updates.push({
     classificationId: card.classification.id,
@@ -331,7 +357,8 @@ const scopeLabel = accountSlug
 console.log(`${entitySlug} QB category backfill (${fromDate} → ${toDate})`);
 console.log(`  Scope: ${scopeLabel}`);
 console.log(`  Date slack: ±${dateSlackDays} days`);
-console.log(`  Mode: ${dryRun ? "DRY RUN" : "APPLY"}`);
+console.log(`  Mode: ${dryRun ? "DRY RUN" : "APPLY"}${linksOnly ? " (QBO links only)" : ""}`);
+console.log(`  QBO match keys to write: ${linkWrites.length}`);
 console.log(`  Ledger rows (all): ${results.ledgerTotal}`);
 console.log(`  Already categorized (manual/QB): ${results.alreadyCategorized}`);
 console.log(`  QBO lines reserved by categorized matches: ${results.reservedQbo}`);
@@ -344,6 +371,28 @@ console.log(`  Includes Ask My Accountant (CPA review): ${results.cpaReview}`);
 console.log("\n  By category (new applies only):");
 for (const [name, count] of [...results.byCategory.entries()].sort((a, b) => b[1] - a[1])) {
   console.log(`    ${name}: ${count}`);
+}
+
+if (!dryRun && linkWrites.length > 0) {
+  let linked = 0;
+  for (const link of linkWrites) {
+    const existing = await supabase
+      .from("qbo_links")
+      .select("id")
+      .eq("transaction_id", link.transaction_id)
+      .eq("qbo_company", link.qbo_company)
+      .is("split_id", null)
+      .maybeSingle();
+    const write = existing.data?.id
+      ? await supabase.from("qbo_links").update(link).eq("id", existing.data.id)
+      : await supabase.from("qbo_links").insert(link);
+    if (write.error) {
+      console.error("QBO link failed:", link.transaction_id, write.error.message);
+    } else {
+      linked += 1;
+    }
+  }
+  console.log(`\nWrote ${linked} QBO match keys.`);
 }
 
 if (!dryRun && updates.length > 0) {

@@ -65,6 +65,8 @@ function filterSummary(
     parts.push(`${accountLabels.length} accounts`);
   }
 
+  if (filters.parentCategoryOnly) parts.push("on a parent category");
+
   if (filters.amountOperator !== "any" && filters.amountValue.trim()) {
     const op = AMOUNT_OPERATOR_LABELS[filters.amountOperator].toLowerCase();
     parts.push(`${op} ${filters.amountValue.trim()}`);
@@ -226,6 +228,16 @@ export function TransactionSearchBar({
                 ) : null}
               </div>
             ) : null}
+
+            <label className="flex min-h-12 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={filters.parentCategoryOnly}
+                onChange={(event) => update({ parentCategoryOnly: event.target.checked })}
+              />
+              On a parent category
+            </label>
 
             {active ? (
               <p className="text-sm text-muted-foreground">

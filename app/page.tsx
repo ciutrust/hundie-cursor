@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { landingPathForUserAgent } from "@/lib/mobile-landing";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function HomePage() {
@@ -7,5 +9,6 @@ export default async function HomePage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  redirect(user ? "/review" : "/login");
+  const headerList = await headers();
+  redirect(user ? landingPathForUserAgent(headerList.get("user-agent")) : "/login");
 }

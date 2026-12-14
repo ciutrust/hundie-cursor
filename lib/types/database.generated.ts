@@ -105,6 +105,7 @@ export type Database = {
           is_active: boolean
           issuer_parser: string
           mixed_use: boolean
+          qbo_account_rules: Json
           slug: string
           updated_at: string
         }
@@ -118,6 +119,7 @@ export type Database = {
           is_active?: boolean
           issuer_parser: string
           mixed_use?: boolean
+          qbo_account_rules?: Json
           slug: string
           updated_at?: string
         }
@@ -131,6 +133,7 @@ export type Database = {
           is_active?: boolean
           issuer_parser?: string
           mixed_use?: boolean
+          qbo_account_rules?: Json
           slug?: string
           updated_at?: string
         }
@@ -151,6 +154,7 @@ export type Database = {
           full_path: string
           id: string
           is_active: boolean
+          kind: string | null
           name: string
           parent_id: string | null
           updated_at: string
@@ -161,6 +165,7 @@ export type Database = {
           full_path: string
           id?: string
           is_active?: boolean
+          kind?: string | null
           name: string
           parent_id?: string | null
           updated_at?: string
@@ -171,6 +176,7 @@ export type Database = {
           full_path?: string
           id?: string
           is_active?: boolean
+          kind?: string | null
           name?: string
           parent_id?: string | null
           updated_at?: string
@@ -200,6 +206,7 @@ export type Database = {
           entity_id: string
           id: string
           notes: string | null
+          paid_account_id: string | null
           transaction_id: string
         }
         Insert: {
@@ -209,6 +216,7 @@ export type Database = {
           entity_id: string
           id?: string
           notes?: string | null
+          paid_account_id?: string | null
           transaction_id: string
         }
         Update: {
@@ -218,6 +226,7 @@ export type Database = {
           entity_id?: string
           id?: string
           notes?: string | null
+          paid_account_id?: string | null
           transaction_id?: string
         }
         Relationships: [

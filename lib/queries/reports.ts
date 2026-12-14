@@ -54,7 +54,7 @@ export async function getReportTransactionsForExport(
       const categoryPath = line.classification.category?.full_path ?? null;
       // BUG-04/QA-01: book by category kind (AMA + uncategorized excluded); signed expense_amount
       // so a refund row exports -50, not 0, and the column sums to the netted entity total.
-      const isBooked = isBookedOperatingExpense(categoryPath);
+      const isBooked = isBookedOperatingExpense(categoryPath, line.classification.category?.kind);
       return {
         transaction_id: line.id,
         leg_id: line.legId,

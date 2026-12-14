@@ -1,6 +1,6 @@
 import type { PeriodRange } from "@/lib/period";
 import { isBookedOperatingExpense } from "@/lib/category-expense";
-import { categoryKind } from "@/lib/category-kind";
+import { resolvedCategoryKind } from "@/lib/category-kind";
 import { getCpaReviewCategoryIdSet, needsReviewCategory } from "@/lib/category-review";
 import { createClient } from "@/lib/supabase/server";
 import { pgError } from "@/lib/supabase/errors";
@@ -33,7 +33,7 @@ type EntityHomeTxn = {
   classification: {
     entity_id: string;
     category_id: string | null;
-    category?: { full_path: string } | null;
+    category?: { full_path: string; kind?: string | null } | null;
   };
 };
 
@@ -52,7 +52,10 @@ async function fetchEntityPeriodTransactions(
       entity_id: line.classification.entity_id,
       category_id: line.classification.category_id,
       category: line.classification.category
-        ? { full_path: line.classification.category.full_path }
+        ? {
+            full_path: line.classification.category.full_path,
+            kind: line.classification.category.kind,
+          }
         : null,
     },
   }));
@@ -66,7 +69,7 @@ export function buildStatsFromTransactions(
     amount: number;
     classification: {
       category_id: string | null;
-      category?: { full_path: string } | null;
+      category?: { full_path: string; kind?: string | null } | null;
     };
   }>,
   cpaReviewIds: Set<string>,
@@ -83,6 +86,7 @@ export function buildStatsFromTransactions(
 
   for (const tx of transactions) {
     const categoryPath = tx.classification.category?.full_path ?? null;
+    const storedKind = tx.classification.category?.kind;
     const isReview = needsReviewCategory(tx.classification.category_id, cpaReviewIds);
 
     if (isReview) {
@@ -101,13 +105,13 @@ export function buildStatsFromTransactions(
       continue;
     }
 
-    if (isBookedOperatingExpense(categoryPath)) {
+    if (isBookedOperatingExpense(categoryPath, storedKind)) {
       // BUG-04: signed sum so a refund in an expense category nets its charge.
       expenseTotal += Number(tx.amount);
       if (categoryPath) {
         categoryTotals.set(categoryPath, (categoryTotals.get(categoryPath) ?? 0) + Number(tx.amount));
       }
-    } else if (categoryKind(categoryPath) === "income") {
+    } else if (resolvedCategoryKind(categoryPath, storedKind) === "income") {
       // Income by category KIND, not amount sign, summed by magnitude so legacy positive rows and
       // new negative inflows both count — mirrors getIncomeSummary (lib/queries/income.ts).
       incomeTotal += Math.abs(Number(tx.amount));

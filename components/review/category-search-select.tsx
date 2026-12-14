@@ -3,13 +3,24 @@
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Category } from "@/lib/types/database";
+import { KIND_INFO, KIND_ORDER, type CategoryKind } from "@/lib/category-descriptions";
+import { resolvedCategoryKind } from "@/lib/category-kind";
+import { parentPostPolicy } from "@/lib/qbo/parent-post";
 import { cn } from "@/lib/utils";
+
+export type PickerCategory = {
+  id: string;
+  full_path: string;
+  kind?: string | null;
+  hasChildren?: boolean;
+  allowParentPost?: boolean;
+  qboAccount?: string | null;
+};
 
 type CategorySearchSelectProps = {
   id: string;
   label?: string;
-  categories: Pick<Category, "id" | "full_path">[];
+  categories: PickerCategory[];
   value: string | null;
   onChange: (categoryId: string | null) => void;
   /** #9: when set, shows a "Category guide" link to /categories for this entity (opens in a new tab). */
@@ -27,6 +38,12 @@ export function CategorySearchSelect({
   const [query, setQuery] = useState("");
 
   const selectedCategory = categories.find((category) => category.id === value);
+  const selectedPolicy = selectedCategory
+    ? parentPostPolicy({
+        hasChildren: Boolean(selectedCategory.hasChildren),
+        allowParentPost: Boolean(selectedCategory.allowParentPost),
+      })
+    : "ok";
 
   const filteredCategories = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -57,6 +74,16 @@ export function CategorySearchSelect({
       {selectedCategory ? (
         <p className="text-sm">
           <span className="text-muted-foreground">Selected:</span> {selectedCategory.full_path}
+          {selectedPolicy === "warn" ? (
+            <span className="mt-1 block text-xs text-amber-800 dark:text-amber-300">
+              This parent rolls up to {selectedCategory.qboAccount || "its QuickBooks account"}. Posting here is allowed.
+            </span>
+          ) : null}
+          {selectedPolicy === "block" ? (
+            <span className="mt-1 block text-xs text-destructive">
+              This parent has sub-accounts. Pick a child unless you change its QuickBooks mapping.
+            </span>
+          ) : null}
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">Selected: Unclassified</p>
@@ -94,23 +121,49 @@ export function CategorySearchSelect({
         {filteredCategories.length === 0 ? (
           <p className="px-2 py-3 text-sm text-muted-foreground">No categories match “{query.trim()}”.</p>
         ) : (
-          filteredCategories.map((category) => {
-            const isSelected = value === category.id;
-
+          KIND_ORDER.filter((kind) => kind !== "unclassified").map((kind) => {
+            const group = filteredCategories.filter(
+              (category) => resolvedCategoryKind(category.full_path, category.kind) === kind,
+            );
+            if (group.length === 0) return null;
             return (
-              <button
-                key={category.id}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => onChange(category.id)}
-                className={cn(
-                  "flex w-full rounded-sm px-2 py-2 text-left text-sm hover:bg-accent",
-                  isSelected && "bg-accent/60 font-medium",
-                )}
-              >
-                {category.full_path}
-              </button>
+              <div key={kind} role="group" aria-label={KIND_INFO[kind as CategoryKind].label}>
+                <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {KIND_INFO[kind as CategoryKind].label}
+                </p>
+                {group.map((category) => {
+                  const isSelected = value === category.id;
+                  const policy = parentPostPolicy({
+                    hasChildren: Boolean(category.hasChildren),
+                    allowParentPost: Boolean(category.allowParentPost),
+                  });
+                  const blocked = policy === "block";
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-disabled={blocked}
+                      disabled={blocked}
+                      onClick={() => onChange(category.id)}
+                      className={cn(
+                        "flex w-full flex-col rounded-sm px-2 py-2 text-left text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60",
+                        isSelected && "bg-accent/60 font-medium",
+                      )}
+                    >
+                      <span>{category.full_path}</span>
+                      {blocked ? (
+                        <span className="text-xs text-muted-foreground">Has sub-accounts. Pick a child.</span>
+                      ) : policy === "warn" ? (
+                        <span className="text-xs text-muted-foreground">
+                          Rolls up to {category.qboAccount || "QuickBooks"}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
             );
           })
         )}

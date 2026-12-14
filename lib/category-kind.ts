@@ -57,6 +57,7 @@ const CAPITAL_PATHS = new Set<string>([
   "Tenant improvement allowance",
   "Property purchase",
   "Capital improvements (rental)", // landlord-side capitalized upgrade to a rental property (acaa-austin/pflugerville)
+  "2023 F-150 Lightning", // GBSL vehicle — capitalized asset, not an operating expense
 ]);
 
 /**
@@ -67,8 +68,12 @@ const CAPITAL_PATHS = new Set<string>([
 const LIABILITY_PATHS = new Set<string>([
   "Mortgage principal payment", // acaa-austin / pflugerville rentals
   "Mortgage principal — primary home", // personal primary residence (em-dash U+2014)
-  "Ford Motor Credit - F150:Principal", // GBSL vehicle loan (QB subaccount of the combined loan)
-  "CNB Loan:Principal", // GBSL business loan (CNB) - principal paydown, interest stays expense
+  "Ford Motor Credit - F150", // whole payment sits on the liability until it is split
+  "Ford Motor Credit - F150:Principal", // GBSL vehicle loan principal
+  "Ford Focus", // GBSL note — liability, not the vehicle asset
+  "NP Alejandro Siqueira", // note payable
+  "BHG Loan", // renamed from CNB Loan; whole draft until it is split
+  "BHG Loan:Principal", // principal paydown; BHG Loan:Interest stays expense
 ]);
 
 /**
@@ -114,11 +119,42 @@ export const CATEGORY_KIND_PATH_SETS = {
  * of collapsing every QB category into "unclassified". Pure so the /categories page can stay a thin
  * shell and this stays unit-testable.
  */
+const STORED_KINDS = new Set<string>([
+  "expense",
+  "income",
+  "transfer",
+  "funding",
+  "capital",
+  "liability",
+  "non_deductible",
+]);
+
+/**
+ * Kind used by reports and the categories page.
+ *
+ * A path the map already marks as non-expense stays that kind even when an old import
+ * stamped `kind = expense` (loans and the F-150 asset must leave the P&L before the
+ * migration is applied). When the path would be expense, a stored kind wins, so a
+ * category created in the UI as liability/capital/funding/transfer/non_deductible is
+ * honored without adding its name to the path sets.
+ */
+export function resolvedCategoryKind(
+  fullPath: string | null | undefined,
+  storedKind?: string | null,
+): CategoryKind {
+  const fromPath = categoryKind(fullPath);
+  if (fromPath !== "expense" && fromPath !== "unclassified") return fromPath;
+  if (storedKind && storedKind !== "unclassified" && STORED_KINDS.has(storedKind)) {
+    return storedKind as CategoryKind;
+  }
+  return fromPath;
+}
+
 export function categoryDisplayKind(c: {
   kind: CategoryKind | null | undefined;
   full_path: string | null | undefined;
 }): CategoryKind {
-  return c.kind ?? categoryKind(c.full_path);
+  return resolvedCategoryKind(c.full_path, c.kind);
 }
 
 export function categoryKind(fullPath: string | null | undefined): CategoryKind {

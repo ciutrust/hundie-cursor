@@ -48,14 +48,19 @@ const CAPITAL_PATHS = new Set([
   "Tenant improvement allowance",
   "Property purchase",
   "Capital improvements (rental)", // landlord-side capitalized upgrade to a rental property (acaa-austin/pflugerville)
+  "2023 F-150 Lightning", // GBSL vehicle — capitalized asset, not an operating expense
 ]);
 
 /** Debt principal paydown — a balance-sheet liability reduction, NOT an expense. ACCT-08/11. */
 const LIABILITY_PATHS = new Set([
   "Mortgage principal payment",
   "Mortgage principal — primary home",
+  "Ford Motor Credit - F150",
   "Ford Motor Credit - F150:Principal",
-  "CNB Loan:Principal", // GBSL business loan (CNB) - principal paydown, interest stays expense
+  "Ford Focus",
+  "NP Alejandro Siqueira",
+  "BHG Loan",
+  "BHG Loan:Principal",
 ]);
 
 /** Real cash out that is NOT tax-deductible (IRC §162(f) fines & penalties). TAX-18. */

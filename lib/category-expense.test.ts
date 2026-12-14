@@ -52,11 +52,16 @@ describe("category-expense", () => {
       "Tenant improvement allowance",
       "Property purchase",
       "Capital improvements (rental)",
+      "2023 F-150 Lightning",
       // liability
       "Mortgage principal payment",
       "Mortgage principal — primary home",
+      "Ford Motor Credit - F150",
       "Ford Motor Credit - F150:Principal",
-      "CNB Loan:Principal",
+      "Ford Focus",
+      "NP Alejandro Siqueira",
+      "BHG Loan",
+      "BHG Loan:Principal",
       // non_deductible
       "Tax Penalty",
     ];
@@ -105,8 +110,18 @@ describe("category-kind", () => {
     expect(categoryKind("Mortgage principal payment")).toBe("liability");
     expect(categoryKind("Mortgage principal — primary home")).toBe("liability");
     expect(categoryKind("Ford Motor Credit - F150:Principal")).toBe("liability");
+    expect(categoryKind("Ford Motor Credit - F150")).toBe("liability");
+    expect(categoryKind("Ford Focus")).toBe("liability");
+    expect(categoryKind("NP Alejandro Siqueira")).toBe("liability");
+    expect(categoryKind("BHG Loan")).toBe("liability");
+    expect(categoryKind("BHG Loan:Principal")).toBe("liability");
+    expect(categoryKind("BHG Loan:Interest")).toBe("expense");
     expect(isBookedOperatingExpense("Mortgage principal payment")).toBe(false);
     expect(isBookedOperatingExpense("Ford Motor Credit - F150:Principal")).toBe(false);
+    expect(isBookedOperatingExpense("Ford Motor Credit - F150")).toBe(false);
+    expect(isBookedOperatingExpense("2023 F-150 Lightning")).toBe(false);
+    expect(isBookedOperatingExpense("Custom note", "liability")).toBe(false);
+    expect(isBookedOperatingExpense("Ford Focus", "expense")).toBe(false);
     // the matching interest line is still a deductible expense
     expect(categoryKind("Mortgage interest")).toBe("expense");
     expect(categoryKind("Ford Motor Credit - F150:Interest")).toBe("expense");

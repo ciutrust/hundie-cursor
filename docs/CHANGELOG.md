@@ -4,6 +4,30 @@ All notable changes to the Hundie project. Format based on [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### 2026-12-14 QuickBooks export — map Hundie categories, don't rename them
+
+**Added**
+
+- **Category → QBO map** (`category_mappings`) and a categories-page editor. GBSL is seeded (same names stay, meals and rent children roll up, loans and the F-150 map to the balance sheet). Unmapped and needs-accountant categories are marked on the page. Ask My Accountant maps to QBO Ask My Accountant. Chargeback, Janitorial Supplies, Gift, Intercompany — 136 Anita, Tax Penalty, Taxes and Licenses, Refund / credit, Fraudulent charge, Sales Tax Payable, and Credit card rewards / cash back stay `needs_accountant`.
+- **QBO account on each Hundie account**, with from/until windows, on Settings → Accounts. Quicksilver is Capital One through 2026-06-30 and not in QBO after that. Personal and Austin ACAA accounts are explicitly not in QBO. Keller's three account names are stored; that company is not connected.
+- **Stable QBO match key** (`qbo_links`: source account, QBO category, txn ref, matched at). `apply-qb-categories` writes the key when it matches. `import:qb-gbsl --link-ledger` does the same after a training refresh.
+- **QuickBooks export** at `/reports/qbo-export`. One period produces a recategorize CSV for QBO-fed accounts and an owner-paid journal CSV (debit the mapped account, credit `Owners Equity:Owner Contributions`, credit account editable). Re-runs skip rows already exported with the same fingerprint. Unmapped and needs-accountant categories block the file and list themselves. Transfers, credit card payments, and refunds are skipped.
+- **Loan split**. A Loan button on a BHG or F-150 payment splits principal (liability) and interest (expense). Interest can be suggested from the liability's rate and balance.
+- **All category kinds** in the picker (grouped), on create/edit, and on the review screen. Parents with children are blocked unless the mapping says the parent is the QBO account (Rent Expense rolls up). A "On a parent category" filter lists rows sitting on a parent.
+- **Which card a credit card payment paid**, stored on the classification. Those rows stay skip-on-export. The export warns when the card is blank.
+- **Phone landing** is Settings → Accounts (the cards). The bottom bar's third item is Accounts.
+
+**Fixed**
+
+- Classify and reclassify keep working before the QBO migration is applied: a missing `paid_account_id` column is skipped instead of failing the list or the save.
+- A charge exported as one line and later split stays out of the next file until you confirm the earlier QuickBooks line was removed.
+- A failed export rolls its stamps back, so those rows are not treated as already exported.
+- One-click classify shows a parent-category error instead of an undo toast. Saving only a category kind does not require a QuickBooks account name. Choosing Unmapped on a category that already has a QuickBooks mapping deletes that mapping.
+
+**Changed**
+
+- GBSL `Ford Motor Credit - F150`, `Ford Focus`, `NP Alejandro Siqueira`, and `BHG Loan` (renamed from `CNB Loan`) are liabilities. `2023 F-150 Lightning` is capital. `BHG Loan:Interest` is an expense mapped to QBO Interest Expense. Reports use these kinds, so the loans and the truck leave operating expense. Apply `20261214120000_gbsl_loan_kinds_and_bhg_rename.sql` (it also moves rows still on the BHG parent to `BHG Loan:Principal`) and `20261214121000_qbo_mappings_accounts_and_links.sql`. Neither migration is applied to production from this change.
+
 ### 2026-09-06 secure wallet vault on Settings → Accounts
 
 **Added**

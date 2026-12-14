@@ -21,6 +21,8 @@ export type TransactionFilterState = {
   categoryIds: string[];
   accountIds: string[];
   reviewBacklogOnly: boolean;
+  /** Keep rows whose category is a parent that has children. */
+  parentCategoryOnly: boolean;
   /** When set, keep only transactions whose vendor key matches (Find similar). */
   similarVendorKey: string | null;
 };
@@ -32,6 +34,7 @@ export const EMPTY_TRANSACTION_FILTERS: TransactionFilterState = {
   categoryIds: [],
   accountIds: [],
   reviewBacklogOnly: false,
+  parentCategoryOnly: false,
   similarVendorKey: null,
 };
 
@@ -149,6 +152,7 @@ export function transactionVendorKey(
 export function filterTransactions(
   transactions: TransactionWithDetails[],
   filters: TransactionFilterState,
+  parentCategoryIds?: Set<string>,
 ): TransactionWithDetails[] {
   const search = filters.searchText.trim().toLowerCase();
   const amountTarget = parseAmountInput(filters.amountValue);
@@ -160,6 +164,10 @@ export function filterTransactions(
 
   return transactions.filter((tx) => {
     if (filters.reviewBacklogOnly && !isReviewBacklogTransaction(tx)) {
+      return false;
+    }
+
+    if (filters.parentCategoryOnly && !parentCategoryIds?.has(tx.classification.category_id ?? "")) {
       return false;
     }
 
@@ -223,6 +231,7 @@ export function hasActiveTransactionFilters(filters: TransactionFilterState): bo
     filters.categoryIds.length > 0 ||
     filters.accountIds.length > 0 ||
     filters.reviewBacklogOnly ||
+    filters.parentCategoryOnly ||
     (filters.similarVendorKey != null && filters.similarVendorKey.length > 0)
   );
 }

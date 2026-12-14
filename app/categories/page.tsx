@@ -1,15 +1,10 @@
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
-import { getClassifiableEntities } from "@/lib/queries/review";
-import { categoryDisplayKind } from "@/lib/category-kind";
-import {
-  DESCRIPTIONS,
-  KIND_INFO,
-  KIND_ORDER,
-  type CategoryKind,
-} from "@/lib/category-descriptions";
+import { CategoryCreateForm, CategoryMappingList } from "@/components/categories/category-chart";
+import { DESCRIPTIONS, KIND_INFO, KIND_ORDER } from "@/lib/category-descriptions";
+import { listParentCategoryPostings } from "@/lib/queries/qbo-export";
+import { getCategoriesForEntity, getClassifiableEntities } from "@/lib/queries/review";
+import { formatCurrency } from "@/lib/utils";
 
 type PageProps = { searchParams: Promise<{ entity?: string }> };
 
@@ -32,29 +27,9 @@ export default async function CategoriesPage({ searchParams }: PageProps) {
   // A5: under a stale/empty session (authenticated-only RLS) getClassifiableEntities() returns [],
   // so activeEntity is undefined. Guard before querying — `.eq("entity_id", "")` emits `entity_id=eq.`
   // → a live PostgREST 400. Render the empty state instead of firing a doomed request.
-  let cats: { id: string; full_path: string; kind: CategoryKind | null }[] = [];
-  let error: { message: string } | null = null;
-  if (activeEntity) {
-    const sb = (await createClient()) as unknown as SupabaseClient;
-    const res = await sb
-      .from("categories")
-      .select("id, full_path, kind")
-      .eq("entity_id", activeEntity.id)
-      .eq("is_active", true)
-      .order("full_path");
-    cats = (res.data ?? []) as { id: string; full_path: string; kind: CategoryKind | null }[];
-    error = res.error;
-  }
-
-  const byKind = new Map<CategoryKind, { full_path: string; description?: string }[]>();
-  for (const c of cats) {
-    // Derive the true P&L kind when the stored kind is NULL (QB-imported categories) instead of
-    // dumping them all into "unclassified" (C11).
-    const kind = categoryDisplayKind(c) as CategoryKind;
-    const arr = byKind.get(kind) ?? [];
-    arr.push({ full_path: c.full_path, description: DESCRIPTIONS[c.full_path] });
-    byKind.set(kind, arr);
-  }
+  const cats = activeEntity ? await getCategoriesForEntity(activeSlug) : [];
+  const parentPostings = activeEntity ? await listParentCategoryPostings(activeEntity.id) : [];
+  const qboCompany = activeSlug === "gbsl" || activeSlug === "keller" ? activeSlug : null;
 
   return (
     <div className="space-y-6">
@@ -84,14 +59,32 @@ export default async function CategoriesPage({ searchParams }: PageProps) {
         })}
       </nav>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
-        >
-          Couldn&apos;t load categories for this entity. {error.message}
-        </div>
-      )}
+      {activeEntity ? (
+        <CategoryCreateForm entityId={activeEntity.id} parents={cats.filter((category) => category.hasChildren || !category.parent_id)} />
+      ) : null}
+
+      {parentPostings.length > 0 ? (
+        <section aria-labelledby="parent-postings" className="space-y-2">
+          <h2 id="parent-postings" className="text-lg font-semibold">
+            Posted on a parent category
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            These rows sit on a category that has children. Open Classify and turn on “On a parent category”, or move
+            them to a child unless the parent is the QuickBooks account.
+          </p>
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
+            {parentPostings.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
+                <span>
+                  {row.date} · {row.description}
+                  <span className="text-muted-foreground"> · {row.category}</span>
+                </span>
+                <span className="tabular-nums">{formatCurrency(row.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {/* Legend */}
       <div className="rounded-lg border border-border bg-card p-3">
@@ -108,29 +101,14 @@ export default async function CategoriesPage({ searchParams }: PageProps) {
         </ul>
       </div>
 
-      {/* Categories grouped by kind */}
-      <div className="space-y-5">
-        {KIND_ORDER.filter((k) => byKind.has(k)).map((k) => (
-          <section key={k}>
-            <div className="mb-2 flex items-center gap-2">
-              <h2 className="text-lg font-semibold">{KIND_INFO[k].label}</h2>
-              {pnlBadge(KIND_INFO[k].pnl)}
-              <span className="text-xs text-muted-foreground">{byKind.get(k)!.length}</span>
-            </div>
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-              {byKind.get(k)!.map((c) => (
-                <li
-                  key={c.full_path}
-                  className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-baseline sm:gap-4"
-                >
-                  <p className="text-sm font-medium sm:w-72 sm:shrink-0">{c.full_path}</p>
-                  <p className="text-xs text-muted-foreground sm:flex-1">{c.description ?? ""}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      {activeEntity ? (
+        <CategoryMappingList
+          entityId={activeEntity.id}
+          qboCompany={qboCompany}
+          rows={cats}
+          descriptions={DESCRIPTIONS}
+        />
+      ) : null}
     </div>
   );
 }
