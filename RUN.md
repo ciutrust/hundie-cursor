@@ -69,6 +69,32 @@ npm run build
 
 See [docs/CLASSIFICATION.md](docs/CLASSIFICATION.md) for category cheat sheet.
 
+## Refresh GBSL QuickBooks training
+
+Hundie does not call the QuickBooks API. Re-import a Transaction Detail by Account export, then write match keys onto the ledger.
+
+1. In the GBSL QuickBooks Online company, open **Reports → Transaction Detail by Account**.
+2. Set the report period to the range you want refreshed. Accounting method: **Cash** (the historical import used Cash).
+3. Keep the columns Date, Transaction type, Num, Name, Memo/Description, Split, Amount, and Balance. Rows are grouped by the account section (the bank or card).
+4. **Export → Export to CSV** (or Excel, then save as CSV).
+5. Preview, then write:
+
+```bash
+node scripts/import-qb-gbsl.mjs --dry-run ~/Downloads/Quickbooks-GBSL.csv
+npm run import:qb-gbsl -- ~/Downloads/Quickbooks-GBSL.csv
+npm run import:qb-gbsl -- ~/Downloads/Quickbooks-GBSL.csv --link-ledger
+```
+
+`--link-ledger` runs the category matcher in links-only mode and stores `qbo_source_account`, `qbo_category`, `qbo_txn_ref`, and `qbo_matched_at` on `qbo_links`. It does not change a category that is already set. Re-imports skip training rows whose import hash already exists.
+
+The same matcher on its own:
+
+```bash
+npm run import:qb-apply-categories:apply -- --links-only --from 2026-01-01 --to 2026-07-01
+```
+
+Export the books back out from **Reports → QuickBooks export** (`/reports/qbo-export`) after the mapping migration is applied.
+
 ## Import more CSVs
 
 ```bash

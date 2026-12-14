@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { landingPathForUserAgent } from "@/lib/mobile-landing";
 import { decideStepUp, pathRequiresStepUp } from "@/lib/plaid/require-mfa";
 
 export async function updateSession(request: NextRequest) {
@@ -87,7 +88,7 @@ export async function updateSession(request: NextRequest) {
   // nothing to verify (only a real "step-up" verdict has a factor to challenge).
   if (path === "/login" || (path === "/mfa" && verdict !== "step-up")) {
     const url = request.nextUrl.clone();
-    url.pathname = "/review";
+    url.pathname = landingPathForUserAgent(request.headers.get("user-agent"));
     return NextResponse.redirect(url);
   }
 

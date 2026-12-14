@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, CreditCard, Plane } from "lucide-react";
+import { Camera, CreditCard, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type BottomNavItem = {
@@ -21,11 +21,11 @@ const TRANSACTIONS: BottomNavItem = {
   match: (path) => path.startsWith("/transactions"),
 };
 
-const EXPENSE_REPORTS: BottomNavItem = {
-  href: "/expense-reports",
-  label: "Expense reports",
-  icon: Plane,
-  match: (path) => path.startsWith("/expense-reports"),
+const ACCOUNTS: BottomNavItem = {
+  href: "/settings/accounts",
+  label: "Accounts",
+  icon: Wallet,
+  match: (path) => path.startsWith("/settings/accounts"),
 };
 
 function SideLink({ item, active }: { item: BottomNavItem; active: boolean }) {
@@ -83,7 +83,7 @@ export function BottomNav() {
         </li>
 
         <li className="flex-1">
-          <SideLink item={EXPENSE_REPORTS} active={EXPENSE_REPORTS.match(pathname)} />
+          <SideLink item={ACCOUNTS} active={ACCOUNTS.match(pathname)} />
         </li>
       </ul>
     </nav>

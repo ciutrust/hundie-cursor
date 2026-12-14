@@ -179,6 +179,12 @@ const REPORT_ITEMS: NavItem[] = [
     match: (path) => path.startsWith("/reports/intercompany"),
   },
   {
+    href: "/reports/qbo-export",
+    label: "QuickBooks export",
+    icon: FileSpreadsheet,
+    match: (path) => path.startsWith("/reports/qbo-export"),
+  },
+  {
     href: "/reports/income",
     label: "Money in",
     icon: TrendingUp,

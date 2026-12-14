@@ -1,10 +1,16 @@
 import Link from "next/link";
 import { AccountWallet } from "@/components/settings/account-wallet";
+import { QboAccountRulesForm } from "@/components/settings/qbo-account-rules-form";
+import { getAccountsWithEntities } from "@/lib/queries/accounts";
 import { getClassifiableEntities } from "@/lib/queries/review";
 import { getWalletItems } from "@/lib/queries/wallet";
 
 export default async function AccountSettingsPage() {
-  const [items, entities] = await Promise.all([getWalletItems(), getClassifiableEntities()]);
+  const [items, entities, ledgerAccounts] = await Promise.all([
+    getWalletItems(),
+    getClassifiableEntities(),
+    getAccountsWithEntities(),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -21,6 +27,15 @@ export default async function AccountSettingsPage() {
           .
         </p>
       </div>
+
+      <QboAccountRulesForm
+        accounts={ledgerAccounts.map((account) => ({
+          id: account.id,
+          displayName: account.display_name,
+          slug: account.slug,
+          rules: account.qbo_account_rules,
+        }))}
+      />
 
       <AccountWallet items={items} entities={entities} />
     </div>

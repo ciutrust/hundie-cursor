@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { googleOAuthRedirectTo, loginErrorMessage } from "@/lib/auth/sign-in-options";
 import { safeRedirectPath } from "@/lib/auth/safe-redirect";
+import { landingPathForUserAgent } from "@/lib/mobile-landing";
 import { createClient } from "@/lib/supabase/client";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export function LoginForm() {
   const searchParams = useSearchParams();
-  const redirectTo = safeRedirectPath(searchParams.get("redirect"));
+  const redirectTo = safeRedirectPath(
+    searchParams.get("redirect"),
+    landingPathForUserAgent(typeof navigator === "undefined" ? null : navigator.userAgent),
+  );
   const urlError = loginErrorMessage(searchParams.get("error"));
 
   const [actionError, setActionError] = useState<string | null>(null);

@@ -51,6 +51,7 @@ describe("wallet list payload", () => {
           issuer_parser: "amex",
           mixed_use: false,
           date_rules: [],
+          qbo_account_rules: [],
           default_entity: { id: "e-personal", name: "Personal", slug: "personal" },
         },
       ],
