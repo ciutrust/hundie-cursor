@@ -16,14 +16,9 @@ export function QboAccountRulesForm({
   return (
     <section aria-labelledby="qbo-accounts-heading" className="space-y-3">
       <div className="space-y-1">
-        <h2 id="qbo-accounts-heading" className="text-xl font-semibold">
+        <h2 id="qbo-accounts-heading" className="sr-only">
           QuickBooks accounts
         </h2>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          The QBO bank or card name for each Hundie account. Leave the name empty when that account is not in
-          QuickBooks. A from/until window is how Quicksilver stays Capital One only through 2026-06-30. The first
-          matching window wins.
-        </p>
       </div>
       <ul className="space-y-3">
         {accounts.map((account) => (

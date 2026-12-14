@@ -4,6 +4,13 @@ All notable changes to the Hundie project. Format based on [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### 2026-12-14 phone wallet stack and QBO Link
+
+**Changed**
+
+- On a phone, Settings → Accounts opens on the cards. They stack like Apple Wallet: a strip with the name, last four, and entity, and a tap opens the full card. Tap the strip again, swipe down, or tap outside to close it. Desktop keeps the card grid.
+- QuickBooks account names and date windows moved to **QBO Link** (`/settings/qbo-link`) in the setup nav on phone and desktop.
+
 ### 2026-12-14 QuickBooks export — map Hundie categories, don't rename them
 
 **Added**
