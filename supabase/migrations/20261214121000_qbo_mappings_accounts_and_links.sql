@@ -51,6 +51,10 @@ drop policy if exists "Authenticated users can update category_mappings" on cate
 create policy "Authenticated users can update category_mappings"
   on category_mappings for update to authenticated using (true) with check (true);
 
+drop policy if exists "Authenticated users can delete category_mappings" on category_mappings;
+create policy "Authenticated users can delete category_mappings"
+  on category_mappings for delete to authenticated using (true);
+
 create table if not exists export_batches (
   id uuid primary key default gen_random_uuid(),
   qbo_company text not null,

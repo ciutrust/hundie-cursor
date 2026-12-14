@@ -22,7 +22,7 @@ All notable changes to the Hundie project. Format based on [Keep a Changelog](ht
 - Classify and reclassify keep working before the QBO migration is applied: a missing `paid_account_id` column is skipped instead of failing the list or the save.
 - A charge exported as one line and later split stays out of the next file until you confirm the earlier QuickBooks line was removed.
 - A failed export rolls its stamps back, so those rows are not treated as already exported.
-- One-click classify shows a parent-category error instead of an undo toast. Saving only a category kind does not require a QuickBooks account name.
+- One-click classify shows a parent-category error instead of an undo toast. Saving only a category kind does not require a QuickBooks account name. Choosing Unmapped on a category that already has a QuickBooks mapping deletes that mapping.
 
 **Changed**
 

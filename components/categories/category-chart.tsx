@@ -176,7 +176,8 @@ function CategoryMappingRow({
         setError(kindResult.error);
         return;
       }
-      if (qboCompany && status !== "unmapped") {
+      const clearing = status === "unmapped" && Boolean(row.mappingStatus);
+      if (qboCompany && (status !== "unmapped" || clearing)) {
         if (status === "mapped" && !account.trim()) {
           setError("A mapped category needs a QuickBooks account name. Leave the status as Unmapped to save only the kind.");
           return;
@@ -187,7 +188,7 @@ function CategoryMappingRow({
           qboCompany,
           qboAccountFullName: account,
           qboAccountType: accountType,
-          status: status as "mapped" | "needs_accountant" | "skip_on_export",
+          status: status as "mapped" | "needs_accountant" | "skip_on_export" | "unmapped",
           allowParentPost: allowParent,
         });
         if ("error" in mapResult && mapResult.error) {
