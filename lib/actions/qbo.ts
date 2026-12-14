@@ -59,15 +59,26 @@ export async function saveCategoryMapping(input: {
   qboCompany: string;
   qboAccountFullName: string;
   qboAccountType: string;
-  status: "mapped" | "needs_accountant" | "skip_on_export";
+  status: "mapped" | "needs_accountant" | "skip_on_export" | "unmapped";
   allowParentPost: boolean;
 }) {
   const auth = await requireUser();
   if (auth.error) return { error: auth.error };
-  if (!["mapped", "needs_accountant", "skip_on_export"].includes(input.status)) {
+  if (!["mapped", "needs_accountant", "skip_on_export", "unmapped"].includes(input.status)) {
     return { error: "Unknown mapping status" };
   }
   const db = auth.supabase as unknown as SupabaseClient;
+  if (input.status === "unmapped") {
+    const { error } = await db
+      .from("category_mappings")
+      .delete()
+      .eq("category_id", input.categoryId)
+      .eq("qbo_company", input.qboCompany);
+    if (error) return { error: error.message };
+    revalidatePath("/categories");
+    revalidatePath("/reports/qbo-export");
+    return { success: true as const };
+  }
   const account = input.status === "mapped" ? input.qboAccountFullName.trim() : "";
   if (input.status === "mapped" && !account) return { error: "A mapped category needs a QuickBooks account name." };
   const { error } = await db.from("category_mappings").upsert(
@@ -147,6 +158,7 @@ export async function recordQboExport(input: {
   periodType: string;
   periodAt: string;
   creditAccount?: string;
+  acknowledgeSplitReplacements?: boolean;
 }) {
   const auth = await requireUser();
   if (auth.error) return { error: auth.error };
@@ -156,6 +168,7 @@ export async function recordQboExport(input: {
     company: input.company,
     period,
     creditAccount: input.creditAccount,
+    includeSplitReplacements: input.acknowledgeSplitReplacements,
   });
   if (preview.schemaMissing) {
     return { error: "Apply the QBO migrations before exporting. See the list on this page." };
@@ -164,6 +177,13 @@ export async function recordQboExport(input: {
     return {
       error: "Export is blocked until every category in this period is mapped or explicitly skipped.",
       blockers: preview.plan.blockers,
+    };
+  }
+  if (preview.plan.splitAfterExport.length > 0 && !input.acknowledgeSplitReplacements) {
+    return {
+      error:
+        "Some charges were already exported as one line and have since been split. Remove those QuickBooks lines, then export again.",
+      splitAfterExport: preview.plan.splitAfterExport,
     };
   }
   const db = auth.supabase as unknown as SupabaseClient;
@@ -183,13 +203,31 @@ export async function recordQboExport(input: {
   if (batchError || !batch) return { error: batchError?.message ?? "Could not record the export batch" };
 
   const now = new Date().toISOString();
+  const undo: Array<
+    | { kind: "insert"; id: string }
+    | {
+        kind: "update";
+        id: string;
+        previous: {
+          export_batch_id: string | null;
+          exported_at: string | null;
+          export_fingerprint: string | null;
+          qbo_source_account: string | null;
+        };
+      }
+  > = [];
+  let writeError: string | null = null;
   for (const stamp of preview.plan.stamps) {
     const lookup = db
       .from("qbo_links")
-      .select("id")
+      .select("id, export_batch_id, exported_at, export_fingerprint, qbo_source_account")
       .eq("transaction_id", stamp.transactionId)
       .eq("qbo_company", preview.company);
     const existing = await (stamp.legId ? lookup.eq("split_id", stamp.legId) : lookup.is("split_id", null)).maybeSingle();
+    if (existing.error) {
+      writeError = existing.error.message;
+      break;
+    }
     const payload = {
       transaction_id: stamp.transactionId,
       split_id: stamp.legId,
@@ -200,10 +238,41 @@ export async function recordQboExport(input: {
       export_fingerprint: stamp.fingerprint,
       updated_at: now,
     };
-    const write = existing.data?.id
-      ? await db.from("qbo_links").update(payload).eq("id", existing.data.id)
-      : await db.from("qbo_links").insert(payload);
-    if (write.error) return { error: write.error.message };
+    if (existing.data?.id) {
+      undo.push({
+        kind: "update",
+        id: existing.data.id,
+        previous: {
+          export_batch_id: existing.data.export_batch_id,
+          exported_at: existing.data.exported_at,
+          export_fingerprint: existing.data.export_fingerprint,
+          qbo_source_account: existing.data.qbo_source_account,
+        },
+      });
+      const write = await db.from("qbo_links").update(payload).eq("id", existing.data.id);
+      if (write.error) {
+        writeError = write.error.message;
+        break;
+      }
+    } else {
+      const write = await db.from("qbo_links").insert(payload).select("id").single();
+      if (write.error || !write.data) {
+        writeError = write.error?.message ?? "Could not save an export link";
+        break;
+      }
+      undo.push({ kind: "insert", id: write.data.id });
+    }
+  }
+  if (writeError) {
+    for (const step of undo.reverse()) {
+      if (step.kind === "insert") {
+        await db.from("qbo_links").delete().eq("id", step.id);
+      } else {
+        await db.from("qbo_links").update(step.previous).eq("id", step.id);
+      }
+    }
+    await db.from("export_batches").delete().eq("id", batch.id);
+    return { error: writeError };
   }
 
   revalidatePath("/reports/qbo-export");

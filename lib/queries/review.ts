@@ -16,6 +16,16 @@ import { fetchChangedTransactionIds } from "@/lib/queries/transaction-history";
 import type { CategoryGroup, EntitySummary, MonthlyCategoryRow, MonthlyEntityRow, ReviewDashboardStats, TransactionSplitLeg, TransactionWithDetails } from "@/lib/types/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunk } from "@/lib/supabase/chunk";
+import { mentionsMissingColumn } from "@/lib/supabase/errors";
+const TRANSACTION_CLASSIFICATION_COLUMNS = `
+    id,
+    entity_id,
+    category_id,
+    classified_at,
+    classified_by,
+    notes,
+    transaction_id`;
+
 export const TRANSACTION_SELECT = `
   id,
   transaction_date,
@@ -24,15 +34,23 @@ export const TRANSACTION_SELECT = `
   vendor,
   split_at,
   account:accounts!inner(id, display_name, slug, account_type),
-  classification:classifications!inner(
-    id,
-    entity_id,
-    category_id,
-    classified_at,
-    classified_by,
-    notes,
+  classification:classifications!inner(${TRANSACTION_CLASSIFICATION_COLUMNS},
+    entity:entities!inner(id, name, slug),
+    category:categories(id, full_path)
+  )
+`;
+
+/** Includes paid_account_id. Used only after that column exists (QBO migration). */
+const TRANSACTION_SELECT_WITH_PAID_CARD = `
+  id,
+  transaction_date,
+  amount,
+  description,
+  vendor,
+  split_at,
+  account:accounts!inner(id, display_name, slug, account_type),
+  classification:classifications!inner(${TRANSACTION_CLASSIFICATION_COLUMNS},
     paid_account_id,
-    transaction_id,
     entity:entities!inner(id, name, slug),
     category:categories(id, full_path)
   )
@@ -73,7 +91,7 @@ async function fetchPeriodSummaryTransactions(
   }));
 }
 
-export function fetchPeriodTransactionDetails(
+export async function fetchPeriodTransactionDetails(
   supabase: Awaited<ReturnType<typeof createClient>>,
   start: string,
   end: string,
@@ -85,18 +103,28 @@ export function fetchPeriodTransactionDetails(
   // category-group totals in getEntityTransactions.
   // Every filter is optional, so passing ONLY accountIds gives a cross-entity, by-account fetch
   // (what the /transactions browser needs — "these cards, this window, whatever entity they're in").
-  return fetchPeriodTransactions<TransactionWithDetails>({
-    supabase,
-    select: TRANSACTION_SELECT,
-    start,
-    end,
-    entityId: options?.entityId,
-    categoryId: options?.categoryId,
-    accountIds: options?.accountIds,
-    order: "desc",
-    excludeSplitParents: false,
-    maxRows: options?.maxRows,
-  });
+  const run = (select: string) =>
+    fetchPeriodTransactions<TransactionWithDetails>({
+      supabase,
+      select,
+      start,
+      end,
+      entityId: options?.entityId,
+      categoryId: options?.categoryId,
+      accountIds: options?.accountIds,
+      order: "desc",
+      excludeSplitParents: false,
+      maxRows: options?.maxRows,
+    });
+  try {
+    return await run(TRANSACTION_SELECT_WITH_PAID_CARD);
+  } catch (error) {
+    // paid_account_id arrives with the QBO migration. Classify still loads before it is applied.
+    if (error instanceof Error && mentionsMissingColumn({ message: error.message }, "paid_account_id")) {
+      return run(TRANSACTION_SELECT);
+    }
+    throw error;
+  }
 }
 
 /** Attach `splits` (transaction_splits legs) to any split parents in the list, for row rendering. */
@@ -827,7 +855,16 @@ export async function getUnclassifiedFlowCounts(
 
 export async function getTransactionById(id: string): Promise<TransactionWithDetails | null> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("transactions").select(TRANSACTION_SELECT).eq("id", id).maybeSingle();
+  let { data, error } = await supabase
+    .from("transactions")
+    .select(TRANSACTION_SELECT_WITH_PAID_CARD)
+    .eq("id", id)
+    .maybeSingle();
+  if (error && mentionsMissingColumn(error, "paid_account_id")) {
+    const fallback = await supabase.from("transactions").select(TRANSACTION_SELECT).eq("id", id).maybeSingle();
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error) throw error;
   // OPT-11: one intentional narrow cast. PostgREST types embedded to-one joins as arrays,

@@ -36,7 +36,9 @@ export function QboExportPanel({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<{ recategorize: string; journal: string } | null>(null);
-  const blocked = plan.blockers.length > 0 || schemaMissing;
+  const [acknowledgeSplits, setAcknowledgeSplits] = useState(false);
+  const needsSplitAck = plan.splitAfterExport.length > 0;
+  const blocked = plan.blockers.length > 0 || schemaMissing || (needsSplitAck && !acknowledgeSplits);
 
   function exportFiles() {
     setError(null);
@@ -46,6 +48,7 @@ export function QboExportPanel({
         periodType,
         periodAt,
         creditAccount,
+        acknowledgeSplitReplacements: acknowledgeSplits,
       });
       if ("error" in result) {
         setError(result.error ?? "Export failed");
@@ -97,6 +100,32 @@ export function QboExportPanel({
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {needsSplitAck ? (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="font-medium">Already exported, then split</p>
+          <p>
+            These charges went to QuickBooks as one line. They were split afterward. Remove that earlier QuickBooks
+            line before importing this file, or the amount is booked twice.
+          </p>
+          <ul>
+            {plan.splitAfterExport.map((row) => (
+              <li key={`${row.transactionId}-${row.amount}`}>
+                {row.date} · {row.payee} · {formatCurrency(row.amount)}
+              </li>
+            ))}
+          </ul>
+          <label className="flex min-h-12 items-center gap-2">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={acknowledgeSplits}
+              onChange={(event) => setAcknowledgeSplits(event.target.checked)}
+            />
+            I removed the earlier QuickBooks lines
+          </label>
+        </div>
       ) : null}
 
       {plan.blockers.length > 0 ? (

@@ -128,6 +128,7 @@ export function TransactionList({
 
   // #2: transient one-click Undo after a quick-classify / bulk-assign.
   const [undo, setUndo] = useState<{ label: string; restores: UndoRestore[] } | null>(null);
+  const [quickError, setQuickError] = useState<string | null>(null);
   const [undoing, startUndo] = useTransition();
 
   // #7: virtual row cursor for the keyboard flow (j/k). -1 = no row focused.
@@ -317,6 +318,7 @@ export function TransactionList({
   }
 
   function quickClassify(tx: TransactionWithDetails, suggestion: CategorySuggestion) {
+    setQuickError(null);
     setQuickClassifyingId(tx.id);
     // #2: snapshot the prior state BEFORE the write so a mis-click is one click away from reverting.
     const prior: UndoRestore = {
@@ -325,7 +327,7 @@ export function TransactionList({
       categoryId: tx.classification.category_id,
     };
     startQuick(async () => {
-      await reclassifyTransaction({
+      const result = await reclassifyTransaction({
         classificationId: tx.classification.id,
         entityId: tx.classification.entity_id,
         categoryId: suggestion.categoryId,
@@ -343,6 +345,11 @@ export function TransactionList({
         },
       });
       setQuickClassifyingId(null);
+      if ("error" in result && result.error) {
+        setQuickError(result.error);
+        return;
+      }
+      setQuickError(null);
       setUndo({
         label: `Classified “${tx.description}” as ${shortCategoryName(suggestion.fullPath)}`,
         restores: [prior],
@@ -485,11 +492,18 @@ export function TransactionList({
     </div>
   ) : null;
 
+  const quickErrorBanner = quickError ? (
+    <p role="alert" className="rounded-lg border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">
+      {quickError}
+    </p>
+  ) : null;
+
   if (transactions.length === 0) {
     const thisEntityName = entities.find((entity) => entity.slug === entitySlug)?.name ?? "This entity";
     return (
       <div className="space-y-3">
         {undoBanner}
+        {quickErrorBanner}
         <TransactionSearchBar
           filters={filters}
           onChange={setFilters}
@@ -531,6 +545,7 @@ export function TransactionList({
   return (
     <div className="space-y-3">
       {undoBanner}
+      {quickErrorBanner}
       {/* Controls are screen-only: an expense report gets printed for filing, and a paper copy of the
           search bar / sort / bulk bar is noise. The rows themselves still print. */}
       <div className="print:hidden">

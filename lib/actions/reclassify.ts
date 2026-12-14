@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logSuggestionEvent, type SuggestionOutcome } from "@/lib/actions/suggestion-events";
 import { chunk } from "@/lib/supabase/chunk";
+import { mentionsMissingColumn } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 
 export type ReclassifyInput = {
@@ -48,17 +49,22 @@ export async function reclassifyTransaction(input: ReclassifyInput) {
     if (guard) return guard;
   }
 
-  const { error } = await supabase
+  const classifiedAt = new Date().toISOString();
+  const payload = {
+    entity_id: input.entityId,
+    category_id: input.categoryId,
+    notes,
+    classified_by: user.email ?? user.id,
+    classified_at: classifiedAt,
+  };
+  let { error } = await supabase
     .from("classifications")
-    .update({
-      entity_id: input.entityId,
-      category_id: input.categoryId,
-      notes,
-      paid_account_id: paidAccountId,
-      classified_by: user.email ?? user.id,
-      classified_at: new Date().toISOString(),
-    })
+    .update({ ...payload, paid_account_id: paidAccountId })
     .eq("id", input.classificationId);
+  if (error && mentionsMissingColumn(error, "paid_account_id")) {
+    const fallback = await supabase.from("classifications").update(payload).eq("id", input.classificationId);
+    error = fallback.error;
+  }
 
   if (error) {
     return { error: error.message };
@@ -108,17 +114,21 @@ export async function bulkReclassifyTransactions(input: BulkReclassifyInput) {
   const notesProvided = input.notes !== undefined;
   const notes = notesProvided ? input.notes?.trim() || null : undefined;
   for (const ids of chunk(input.classificationIds, 200)) {
-    const { error } = await supabase
+    const payload = {
+      entity_id: input.entityId,
+      category_id: input.categoryId,
+      classified_by: user.email ?? user.id,
+      classified_at: classifiedAt,
+      ...(notesProvided ? { notes } : {}),
+    };
+    let { error } = await supabase
       .from("classifications")
-      .update({
-        entity_id: input.entityId,
-        category_id: input.categoryId,
-        classified_by: user.email ?? user.id,
-        classified_at: classifiedAt,
-        paid_account_id: null,
-        ...(notesProvided ? { notes } : {}),
-      })
+      .update({ ...payload, paid_account_id: null })
       .in("id", ids);
+    if (error && mentionsMissingColumn(error, "paid_account_id")) {
+      const fallback = await supabase.from("classifications").update(payload).in("id", ids);
+      error = fallback.error;
+    }
 
     if (error) {
       return { error: error.message };

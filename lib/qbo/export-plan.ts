@@ -21,6 +21,8 @@ export type ExportPlanLine = {
   qboTargetAccount: string | null;
   priorQboCategory: string | null;
   priorFingerprint: string | null;
+  /** This leg's parent was already exported as one whole row. */
+  priorWholeExported?: boolean;
   paidCardName: string | null;
 };
 
@@ -50,10 +52,20 @@ export type ExportBlocker = {
   amount: number;
 };
 
+export type SplitAfterExport = {
+  transactionId: string;
+  date: string;
+  payee: string;
+  amount: number;
+  description: string;
+};
+
 export type ExportPlan = {
   recategorize: RecategorizeRow[];
   journal: JournalRow[];
   blockers: ExportBlocker[];
+  /** Legs of a charge that was already sent to QBO as one line. Omitted from the files until acknowledged. */
+  splitAfterExport: SplitAfterExport[];
   skipped: Array<{ reason: string; count: number }>;
   warnings: string[];
   alreadyExported: number;
@@ -91,7 +103,7 @@ function bump(map: Map<string, number>, key: string) {
  */
 export function buildExportPlan(
   lines: ExportPlanLine[],
-  options?: { creditAccount?: string },
+  options?: { creditAccount?: string; includeSplitReplacements?: boolean },
 ): ExportPlan {
   const creditAccount = options?.creditAccount?.trim() || DEFAULT_OWNER_CONTRIBUTION_ACCOUNT;
   const recategorize: RecategorizeRow[] = [];
@@ -99,6 +111,7 @@ export function buildExportPlan(
   const stamps: ExportPlan["stamps"] = [];
   const skipCounts = new Map<string, number>();
   const blockerMap = new Map<string, ExportBlocker>();
+  const splitAfterExport: SplitAfterExport[] = [];
   const warnings: string[] = [];
   let alreadyExported = 0;
   let cardPaymentsMissingCard = 0;
@@ -153,6 +166,17 @@ export function buildExportPlan(
     if (line.priorFingerprint && line.priorFingerprint === fingerprint) {
       alreadyExported += 1;
       continue;
+    }
+
+    if (line.legId && line.priorWholeExported) {
+      splitAfterExport.push({
+        transactionId: line.transactionId,
+        date: line.date,
+        payee,
+        amount: line.amount,
+        description: line.description,
+      });
+      if (!options?.includeSplitReplacements) continue;
     }
 
     stamps.push({
@@ -213,6 +237,7 @@ export function buildExportPlan(
     recategorize,
     journal,
     blockers: [...blockerMap.values()].sort((a, b) => b.amount - a.amount || a.categoryPath.localeCompare(b.categoryPath)),
+    splitAfterExport,
     skipped: [...skipCounts.entries()].map(([reason, count]) => ({ reason, count })),
     warnings,
     alreadyExported,

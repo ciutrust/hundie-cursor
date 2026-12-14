@@ -25,6 +25,7 @@ function line(partial: Partial<ExportPlanLine> & Pick<ExportPlanLine, "date" | "
     qboTargetAccount: partial.qboTargetAccount === undefined ? "Software" : partial.qboTargetAccount,
     priorQboCategory: partial.priorQboCategory ?? null,
     priorFingerprint: partial.priorFingerprint ?? null,
+    priorWholeExported: partial.priorWholeExported,
     paidCardName: partial.paidCardName ?? null,
   };
 }
@@ -120,6 +121,40 @@ describe("QBO export plan", () => {
     ]);
     expect(plan.skipped.reduce((sum, row) => sum + row.count, 0)).toBe(2);
     expect(plan.warnings[0]).toMatch(/credit card payment/i);
+  });
+
+  it("holds split legs that were already exported as one line until that is acknowledged", () => {
+    const held = buildExportPlan([
+      line({
+        transactionId: "loan",
+        legId: "leg-principal",
+        date: "2026-05-10",
+        amount: 5105.61,
+        priorWholeExported: true,
+        qboTargetAccount: "BHG Loan",
+        categoryPath: "BHG Loan:Principal",
+      }),
+    ]);
+    expect(held.recategorize).toEqual([]);
+    expect(held.journal).toEqual([]);
+    expect(held.splitAfterExport).toHaveLength(1);
+
+    const released = buildExportPlan(
+      [
+        line({
+          transactionId: "loan",
+          legId: "leg-principal",
+          date: "2026-05-10",
+          amount: 5105.61,
+          priorWholeExported: true,
+          qboTargetAccount: "BHG Loan",
+          categoryPath: "BHG Loan:Principal",
+        }),
+      ],
+      { includeSplitReplacements: true },
+    );
+    expect(released.recategorize).toHaveLength(1);
+    expect(released.stamps[0]?.legId).toBe("leg-principal");
   });
 
   it("leaves a row out when it was already exported with the same fingerprint", () => {

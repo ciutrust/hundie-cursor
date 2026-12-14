@@ -17,6 +17,13 @@ All notable changes to the Hundie project. Format based on [Keep a Changelog](ht
 - **Which card a credit card payment paid**, stored on the classification. Those rows stay skip-on-export. The export warns when the card is blank.
 - **Phone landing** is Settings → Accounts (the cards). The bottom bar's third item is Accounts.
 
+**Fixed**
+
+- Classify and reclassify keep working before the QBO migration is applied: a missing `paid_account_id` column is skipped instead of failing the list or the save.
+- A charge exported as one line and later split stays out of the next file until you confirm the earlier QuickBooks line was removed.
+- A failed export rolls its stamps back, so those rows are not treated as already exported.
+- One-click classify shows a parent-category error instead of an undo toast. Saving only a category kind does not require a QuickBooks account name.
+
 **Changed**
 
 - GBSL `Ford Motor Credit - F150`, `Ford Focus`, `NP Alejandro Siqueira`, and `BHG Loan` (renamed from `CNB Loan`) are liabilities. `2023 F-150 Lightning` is capital. `BHG Loan:Interest` is an expense mapped to QBO Interest Expense. Reports use these kinds, so the loans and the truck leave operating expense. Apply `20261214120000_gbsl_loan_kinds_and_bhg_rename.sql` (it also moves rows still on the BHG parent to `BHG Loan:Principal`) and `20261214121000_qbo_mappings_accounts_and_links.sql`. Neither migration is applied to production from this change.

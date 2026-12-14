@@ -58,6 +58,7 @@ export async function getQboExportPreview(input: {
   company: string;
   period: PeriodRange;
   creditAccount?: string;
+  includeSplitReplacements?: boolean;
 }): Promise<QboExportPreview> {
   const company = input.company === "keller" ? "keller" : "gbsl";
   const creditAccount = input.creditAccount?.trim() || DEFAULT_OWNER_CONTRIBUTION_ACCOUNT;
@@ -192,6 +193,7 @@ export async function getQboExportPreview(input: {
       ? mappingByCategory.get(line.classification.category_id)
       : undefined;
     const link = links.get(linkKey(line.id, line.legId));
+    const whole = links.get(linkKey(line.id, null));
     return {
       transactionId: line.id,
       legId: line.legId,
@@ -205,8 +207,9 @@ export async function getQboExportPreview(input: {
       qboSourceAccount: account ? qboAccountForDate(account.rules, line.transaction_date, company) : null,
       mappingStatus: mapping?.status ?? null,
       qboTargetAccount: mapping?.qbo_account_full_name ?? null,
-      priorQboCategory: link?.qbo_category ?? null,
+      priorQboCategory: link?.qbo_category ?? whole?.qbo_category ?? null,
       priorFingerprint: link?.export_fingerprint ?? null,
+      priorWholeExported: Boolean(line.legId && whole?.export_fingerprint),
       paidCardName: paidByTransaction.get(line.id) ?? null,
     };
   });
@@ -216,6 +219,9 @@ export async function getQboExportPreview(input: {
     periodLabel: input.period.label,
     creditAccount,
     schemaMissing: false,
-    plan: buildExportPlan(planLines, { creditAccount }),
+    plan: buildExportPlan(planLines, {
+      creditAccount,
+      includeSplitReplacements: input.includeSplitReplacements,
+    }),
   };
 }

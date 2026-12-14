@@ -161,7 +161,7 @@ function CategoryMappingRow({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [kind, setKind] = useState<CategoryKind>(resolvedCategoryKind(row.full_path, row.kind));
-  const [status, setStatus] = useState(row.mappingStatus ?? "mapped");
+  const [status, setStatus] = useState(row.mappingStatus ?? "unmapped");
   const [account, setAccount] = useState(row.qboAccount ?? "");
   const [accountType, setAccountType] = useState("");
   const [allowParent, setAllowParent] = useState(row.allowParentPost);
@@ -176,7 +176,11 @@ function CategoryMappingRow({
         setError(kindResult.error);
         return;
       }
-      if (qboCompany) {
+      if (qboCompany && status !== "unmapped") {
+        if (status === "mapped" && !account.trim()) {
+          setError("A mapped category needs a QuickBooks account name. Leave the status as Unmapped to save only the kind.");
+          return;
+        }
         const mapResult = await saveCategoryMapping({
           categoryId: row.id,
           entityId,
@@ -239,6 +243,7 @@ function CategoryMappingRow({
                 value={status}
                 onChange={(event) => setStatus(event.target.value)}
               >
+                <option value="unmapped">Unmapped</option>
                 <option value="mapped">Mapped</option>
                 <option value="needs_accountant">Needs accountant</option>
                 <option value="skip_on_export">Skip on export</option>

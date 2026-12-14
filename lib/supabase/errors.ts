@@ -21,6 +21,15 @@ export function pgErrorMessage(e: PgLikeError): string {
     : "unknown PostgREST error (empty message/code/details/hint)";
 }
 
+/** True when PostgREST rejected a query because this column is not in the database yet. */
+export function mentionsMissingColumn(
+  error: { message?: string | null } | null | undefined,
+  column: string,
+): boolean {
+  const message = error?.message ?? "";
+  return message.includes(column) && /does not exist|schema cache|Could not find/i.test(message);
+}
+
 /** An Error carrying a structured message, with the original error preserved as `cause`. */
 export function pgError(context: string, e: PgLikeError): Error {
   return new Error(`${context}: ${pgErrorMessage(e)}`, { cause: e ?? undefined });
