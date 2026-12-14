@@ -4,6 +4,13 @@ All notable changes to the Hundie project. Format based on [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### 2026-12-14 wallet open morph and home-screen landing
+
+**Changed**
+
+- Opening a phone wallet card grows that strip into the full card. The name fades out as the card art fades in, and the other strips slide down. Closing runs the same motion backward. The opened card scrolls clear of the bottom tab bar.
+- The installed home-screen icon starts at `/`. A phone still lands on Settings → Accounts. An icon that was added when the start URL was `/capture` is sent to Accounts on that first open.
+
 ### 2026-12-14 phone wallet stack and QBO Link
 
 **Changed**

@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { AmazonLogo } from "@/components/amazon/amazon-logo";
 import { BottomNav } from "@/components/layout/bottom-nav";
+import { StandaloneLaunch } from "@/components/layout/standalone-launch";
 import { SidebarEntitiesNav } from "@/components/layout/sidebar-entities-nav";
 import { SidebarMonthCloseNav } from "@/components/layout/sidebar-month-close-nav";
 import { signOut } from "@/lib/actions/reclassify";
@@ -443,6 +444,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-background lg:flex">
+      <StandaloneLaunch />
       {/* Desktop sidebar (hidden on mobile; hidden on desktop when collapsed) */}
       <aside
         className={cn(

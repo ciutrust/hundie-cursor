@@ -10,3 +10,21 @@ export function isMobileUserAgent(userAgent: string | null | undefined): boolean
 export function landingPathForUserAgent(userAgent: string | null | undefined): string {
   return isMobileUserAgent(userAgent) ? MOBILE_LANDING_PATH : DESKTOP_LANDING_PATH;
 }
+
+/**
+ * Home-screen icons added while the manifest start URL was /capture still launch there.
+ * A fresh document load of that URL, inside the installed app, should open Accounts.
+ * Later visits to Capture in the same app session are not document navigations to /capture,
+ * so this stays null and the Capture tab keeps working.
+ */
+export function standaloneCaptureLaunchTarget(input: {
+  standalone: boolean;
+  navigationPath: string;
+  navigationType: string;
+}): string | null {
+  if (!input.standalone) return null;
+  if (input.navigationType !== "navigate") return null;
+  const path = input.navigationPath;
+  if (path !== "/capture" && !path.startsWith("/capture/")) return null;
+  return MOBILE_LANDING_PATH;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { WalletStack } from "@/components/settings/wallet-stack";
+import { WalletStack, walletScrollDelta } from "@/components/settings/wallet-stack";
 import type { EntityChip, WalletItem } from "@/lib/settings/wallet-mock";
 
 const entities: EntityChip[] = [
@@ -67,5 +67,30 @@ describe("WalletStack", () => {
     expect(html).toContain("2333");
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain("Show back of");
+  });
+
+  test("scrolls an opened card up until it clears the bottom tab bar", () => {
+    const delta = walletScrollDelta({
+      top: 640,
+      width: 358,
+      viewportHeight: 844,
+      headerBottom: 56,
+      navHeight: 80,
+    });
+    const cardHeight = 358 / 1.586;
+    expect(delta).toBeGreaterThan(0);
+    expect(640 + cardHeight - delta).toBeLessThanOrEqual(844 - 80 - 16 + 0.01);
+  });
+
+  test("does not scroll when the opened card already fits", () => {
+    expect(
+      walletScrollDelta({
+        top: 80,
+        width: 358,
+        viewportHeight: 844,
+        headerBottom: 56,
+        navHeight: 80,
+      }),
+    ).toBe(0);
   });
 });

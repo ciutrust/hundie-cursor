@@ -5,9 +5,12 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Hundie",
     short_name: "Hundie",
     description: "Multi-entity ledger and receipt capture",
-    // Installed, the home-screen icon opens straight into a live camera. That is the whole
-    // reason to install: one tap at the counter instead of five through the nav.
-    start_url: "/capture",
+    // Home-screen launch opens the site root. The root page sends a phone to Accounts
+    // and a desktop browser to review. Scope stays "/" so every route stays inside the
+    // installed app; a start URL under /settings would default the scope to that folder
+    // and open Transactions in Safari.
+    start_url: "/",
+    scope: "/",
     display: "standalone",
     // Matches the dark palette the app boots into (globals.css `.dark --color-background`),
     // so the splash and system chrome do not flash a different color on launch.
