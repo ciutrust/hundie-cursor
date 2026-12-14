@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/settings/wallet-mock";
 import { WalletAddDialog } from "@/components/settings/wallet-add-dialog";
 import { WalletCard } from "@/components/settings/wallet-card";
+import { WalletStack } from "@/components/settings/wallet-stack";
 import { Button } from "@/components/ui/button";
 
 type AccountWalletProps = {
@@ -33,16 +34,17 @@ export function AccountWallet({ items, entities }: AccountWalletProps) {
     accounts: true,
   });
   const { cards, accounts: bankAccounts } = useMemo(() => partitionWalletItems(items), [items]);
+  const stackedItems = useMemo(() => [...cards, ...bankAccounts], [cards, bankAccounts]);
 
   function openCard(cardId: string) {
     setOpenCardId(cardId);
     setUnmaskedCardId((current) => unmaskedAfterOpeningCard(current, cardId));
   }
 
-  function closeCard() {
+  const closeCard = useCallback(() => {
     setOpenCardId(null);
     setUnmaskedCardId(null);
-  }
+  }, []);
 
   function toggleGroup(key: WalletGroupKey) {
     setOpenGroups((current) => ({ ...current, [key]: !current[key] }));
@@ -68,15 +70,28 @@ export function AccountWallet({ items, entities }: AccountWalletProps) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
+    <div className="flex flex-col gap-4">
+      <div className="order-2 flex justify-end lg:order-1">
         <Button onClick={() => setAddOpen(true)}>
           <Plus className="h-4 w-4" />
           Add
         </Button>
       </div>
 
-      <div className="space-y-10">
+      <div className="order-1 lg:hidden">
+        <WalletStack
+          items={stackedItems}
+          entities={chips}
+          classifiableEntities={entities}
+          openCardId={openCardId}
+          unmaskedCardId={unmaskedCardId}
+          onOpenCard={openCard}
+          onCloseCard={closeCard}
+          onToggleUnmask={(cardId) => setUnmaskedCardId((current) => nextUnmaskedCard(current, cardId))}
+        />
+      </div>
+
+      <div className="order-3 hidden space-y-10 lg:order-2 lg:block">
         {cards.length > 0 ? (
           <WalletGroup
             title="Cards"

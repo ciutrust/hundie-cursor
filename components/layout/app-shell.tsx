@@ -15,6 +15,7 @@ import {
   FileSpreadsheet,
   History,
   Landmark,
+  Link2,
   LayoutGrid,
   Menu,
   PanelLeftClose,
@@ -198,6 +199,12 @@ const SETUP_ITEMS: NavItem[] = [
     label: "Accounts",
     icon: Settings2,
     match: (path) => path.startsWith("/settings/accounts"),
+  },
+  {
+    href: "/settings/qbo-link",
+    label: "QBO Link",
+    icon: Link2,
+    match: (path) => path.startsWith("/settings/qbo-link"),
   },
   {
     href: "/settings/connections",
