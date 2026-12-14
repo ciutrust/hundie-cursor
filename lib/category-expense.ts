@@ -1,15 +1,18 @@
-import { categoryKind, NON_EXPENSE_CATEGORY_PATHS } from "./category-kind";
+import { resolvedCategoryKind, NON_EXPENSE_CATEGORY_PATHS } from "./category-kind";
 import { needsCategoryReview } from "./category-review";
 
 /** Re-exported for backward compatibility; the source of truth is lib/category-kind.ts. */
 export { NON_EXPENSE_CATEGORY_PATHS };
 
-export function isNonExpenseCategory(fullPath: string | null | undefined) {
-  return fullPath != null && categoryKind(fullPath) !== "expense";
+export function isNonExpenseCategory(
+  fullPath: string | null | undefined,
+  storedKind?: string | null,
+) {
+  return fullPath != null && resolvedCategoryKind(fullPath, storedKind) !== "expense";
 }
 
-export function countsAsExpense(fullPath: string | null | undefined) {
-  return categoryKind(fullPath) === "expense";
+export function countsAsExpense(fullPath: string | null | undefined, storedKind?: string | null) {
+  return resolvedCategoryKind(fullPath, storedKind) === "expense";
 }
 
 export function isExpenseAmount(amount: number | string) {
@@ -19,8 +22,9 @@ export function isExpenseAmount(amount: number | string) {
 export function isOperatingExpense(
   amount: number | string,
   categoryFullPath: string | null | undefined,
+  storedKind?: string | null,
 ) {
-  return isExpenseAmount(amount) && countsAsExpense(categoryFullPath);
+  return isExpenseAmount(amount) && countsAsExpense(categoryFullPath, storedKind);
 }
 
 /**
@@ -29,8 +33,11 @@ export function isOperatingExpense(
  * Excludes review categories (uncategorized + "Ask My Accountant"), so this is the single predicate
  * behind BOTH /review and /reports expense rollups (QA-01).
  */
-export function isBookedOperatingExpense(categoryFullPath: string | null | undefined): boolean {
-  return countsAsExpense(categoryFullPath) && !needsCategoryReview(categoryFullPath);
+export function isBookedOperatingExpense(
+  categoryFullPath: string | null | undefined,
+  storedKind?: string | null,
+): boolean {
+  return countsAsExpense(categoryFullPath, storedKind) && !needsCategoryReview(categoryFullPath);
 }
 
 /** Signed sum of booked operating-expense lines (refunds net). Single source of truth for expense totals. */

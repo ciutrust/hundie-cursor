@@ -40,6 +40,7 @@ export type LedgerExpenseLine = {
 type LedgerCategory = {
   id: string;
   full_path: string;
+  kind: string | null;
   tax_form: string | null;
   tax_line: string | null;
 };
@@ -56,7 +57,7 @@ const LEDGER_SELECT = `
     category_id,
     notes,
     entity:entities!inner(id, name, slug),
-    category:categories(id, full_path, tax_form, tax_line)
+    category:categories(id, full_path, kind, tax_form, tax_line)
   )
 `;
 
@@ -86,7 +87,7 @@ const LEG_SELECT = `
     account:accounts!inner(id, display_name, slug, account_type)
   ),
   entity:entities!inner(id, name, slug),
-  category:categories(id, full_path, tax_form, tax_line)
+  category:categories(id, full_path, kind, tax_form, tax_line)
 `;
 
 type LegRow = {

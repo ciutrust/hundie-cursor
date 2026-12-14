@@ -30,6 +30,9 @@ describe("scripts/lib/category-kind.mjs", () => {
     expect(categoryKind("Mortgage principal payment")).toBe("liability");
     expect(categoryKind("Mortgage principal — primary home")).toBe("liability");
     expect(categoryKind("Ford Motor Credit - F150:Principal")).toBe("liability");
+    expect(categoryKind("BHG Loan:Principal")).toBe("liability");
+    expect(categoryKind("Ford Focus")).toBe("liability");
+    expect(categoryKind("2023 F-150 Lightning")).toBe("capital");
   });
 
   it("maps Tax Penalty to non_deductible", () => {

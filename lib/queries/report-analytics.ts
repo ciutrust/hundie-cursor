@@ -15,7 +15,7 @@ type TxRow = {
     entity_id: string;
     category_id: string | null;
     entity: { slug: string; name: string };
-    category: { full_path: string } | null;
+    category: { full_path: string; kind?: string | null } | null;
   };
   account: { slug: string; display_name: string };
 };
@@ -51,7 +51,10 @@ async function fetchPeriodTransactions(
         name: line.classification.entity?.name ?? "",
       },
       category: line.classification.category
-        ? { full_path: line.classification.category.full_path }
+        ? {
+            full_path: line.classification.category.full_path,
+            kind: line.classification.category.kind,
+          }
         : null,
     },
     account: {
@@ -86,7 +89,7 @@ export async function getTopVendors(
 
   for (const tx of transactions) {
     // BUG-04/QA-01: shared predicate (AMA + uncategorized excluded) + signed sum so refunds net per vendor.
-    if (!isBookedOperatingExpense(tx.classification.category?.full_path ?? null)) continue;
+    if (!isBookedOperatingExpense(tx.classification.category?.full_path ?? null, tx.classification.category?.kind)) continue;
 
     const vendorKey = extractVendorSearchKey(tx.description, tx.vendor) || "(unknown)";
     const key = `${tx.classification.entity.slug}|${vendorKey}`;
@@ -218,7 +221,7 @@ export async function getAccountSummary(
 
   for (const tx of transactions) {
     // BUG-04/QA-01: shared predicate (AMA + uncategorized excluded) + signed sum so refunds net per account.
-    if (!isBookedOperatingExpense(tx.classification.category?.full_path ?? null)) continue;
+    if (!isBookedOperatingExpense(tx.classification.category?.full_path ?? null, tx.classification.category?.kind)) continue;
     const key = `${tx.classification.entity.slug}|${tx.account.slug}`;
     const existing = buckets.get(key);
     if (existing) {
@@ -260,7 +263,7 @@ export async function getYoyEntityComparison(period: PeriodRange): Promise<YoyCo
     const map = new Map<string, { name: string; total: number }>();
     for (const tx of rows) {
       // BUG-04/QA-01: shared predicate so current/prior YoY totals match every other surface.
-      if (!isBookedOperatingExpense(tx.classification.category?.full_path ?? null)) continue;
+      if (!isBookedOperatingExpense(tx.classification.category?.full_path ?? null, tx.classification.category?.kind)) continue;
       const slug = tx.classification.entity.slug;
       const entry = map.get(slug) ?? { name: tx.classification.entity.name, total: 0 };
       entry.total += Number(tx.amount);

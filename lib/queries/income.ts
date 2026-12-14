@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { categoryKind } from "@/lib/category-kind";
+import { resolvedCategoryKind } from "@/lib/category-kind";
 import { isBookedOperatingExpense } from "@/lib/category-expense";
 import { fetchLedgerExpenseLines } from "@/lib/queries/ledger-expense-lines";
 import type { PeriodRange } from "@/lib/period";
@@ -39,12 +39,16 @@ export async function getIncomeSummary(period: PeriodRange): Promise<EntityIncom
   return (entities ?? []).map((entity) => {
     const entityRows = lines.filter((l) => l.classification.entity_id === entity.id);
     const incomeRows = entityRows.filter(
-      (l) => categoryKind(l.classification.category?.full_path) === "income",
+      (l) =>
+        resolvedCategoryKind(l.classification.category?.full_path, l.classification.category?.kind) ===
+        "income",
     );
     const incomeTotal = incomeRows.reduce((sum, l) => sum + Math.abs(l.amount), 0);
     // BUG-04/QA-01: shared predicate (AMA + uncategorized excluded) + signed sum so refunds net.
     const expenseTotal = entityRows
-      .filter((l) => isBookedOperatingExpense(l.classification.category?.full_path))
+      .filter((l) =>
+        isBookedOperatingExpense(l.classification.category?.full_path, l.classification.category?.kind),
+      )
       .reduce((sum, l) => sum + l.amount, 0);
 
     const byCat = new Map<string, IncomeCategoryRow>();

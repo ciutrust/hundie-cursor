@@ -31,6 +31,7 @@ export const TRANSACTION_SELECT = `
     classified_at,
     classified_by,
     notes,
+    paid_account_id,
     transaction_id,
     entity:entities!inner(id, name, slug),
     category:categories(id, full_path)
@@ -43,7 +44,7 @@ type SummaryTransaction = {
   classification: {
     entity_id: string;
     category_id: string | null;
-    category?: { full_path: string } | null;
+    category?: { full_path: string; kind?: string | null } | null;
   };
 };
 
@@ -63,7 +64,10 @@ async function fetchPeriodSummaryTransactions(
       entity_id: line.classification.entity_id,
       category_id: line.classification.category_id,
       category: line.classification.category
-        ? { full_path: line.classification.category.full_path }
+        ? {
+            full_path: line.classification.category.full_path,
+            kind: line.classification.category.kind,
+          }
         : null,
     },
   }));
@@ -256,10 +260,10 @@ function buildEntitySummaries(
     // in an expense category nets its charge. Routes through the single shared predicate
     // so /review and /reports agree. (Refunds > charges may make this legitimately negative.)
     const expenseTotal = entityTransactions
-      .filter((tx) => isBookedOperatingExpense(tx.classification.category?.full_path))
+      .filter((tx) => isBookedOperatingExpense(tx.classification.category?.full_path, tx.classification.category?.kind))
       .reduce((sum, tx) => sum + Number(tx.amount), 0);
     const previousExpenseTotal = previousEntityTransactions
-      .filter((tx) => isBookedOperatingExpense(tx.classification.category?.full_path))
+      .filter((tx) => isBookedOperatingExpense(tx.classification.category?.full_path, tx.classification.category?.kind))
       .reduce((sum, tx) => sum + Number(tx.amount), 0);
 
     // NOTE: once refunds net (above), grossTotal (positive-only) no longer equals
@@ -271,7 +275,7 @@ function buildEntitySummaries(
       .filter(
         (tx) =>
           !needsReviewCategory(tx.classification.category_id, cpaReviewIds) &&
-          !countsAsExpense(tx.classification.category?.full_path),
+          !countsAsExpense(tx.classification.category?.full_path, tx.classification.category?.kind),
       )
       .reduce((sum, tx) => sum + Number(tx.amount), 0);
     const unclassifiedTotal = positive
@@ -408,7 +412,11 @@ type MatrixTransaction = {
   id: string;
   amount: number;
   transaction_date: string;
-  classification: { entity_id: string; category_id: string | null; category?: { id: string; full_path: string } | null };
+  classification: {
+    entity_id: string;
+    category_id: string | null;
+    category?: { id: string; full_path: string; kind?: string | null } | null;
+  };
 };
 
 function monthFromDate(date: string) {
@@ -453,7 +461,7 @@ export function buildMonthlyRow(
     if (options?.expenseOnly) {
       // Expense row: book by category kind (sign-independent) + SIGNED sum so refunds net (BUG-04).
       // AMA is a review category → excluded here, so it no longer double-counts with the backlog row (QA-04).
-      if (!isBookedOperatingExpense(tx.classification.category?.full_path)) continue;
+      if (!isBookedOperatingExpense(tx.classification.category?.full_path, tx.classification.category?.kind)) continue;
     } else if (Number(tx.amount) <= 0) {
       // Review-backlog row: gross positive "$ to classify" (matches getEntitySummaries.unclassifiedTotal).
       continue;
@@ -520,7 +528,7 @@ function buildMonthlyCategoryRow(
       // Expense category row: book by kind (sign-independent) + SIGNED sum so refunds net, mirroring
       // the entity expense rows in getMonthlyEntityMatrix so spending-by-category reconciles with
       // spending-by-entity and non-expense kinds (transfers/income/funding/capital) are excluded (BUG-04/QA-01).
-      if (!isBookedOperatingExpense(tx.classification.category?.full_path)) continue;
+      if (!isBookedOperatingExpense(tx.classification.category?.full_path, tx.classification.category?.kind)) continue;
     } else if (Number(tx.amount) <= 0) {
       // Uncategorized row: gross positive "$ to classify", matching the entity Review-backlog row.
       continue;
@@ -616,39 +624,78 @@ export async function getCategoriesForEntity(entitySlug: string) {
 
   const { data, error } = await supabase
     .from("categories")
-    .select("id, full_path, name")
+    .select("id, full_path, name, kind, parent_id")
     .eq("entity_id", entity.id)
     .eq("is_active", true)
     .order("full_path");
 
   if (error) throw error;
-  return data ?? [];
+  return attachCategoryQboMeta(supabase, data ?? []);
 }
 
 export async function getCategoriesByEntity() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("categories")
-    .select("id, full_path, name, entity:entities!inner(slug)")
+    .select("id, full_path, name, kind, parent_id, entity:entities!inner(slug)")
     .eq("is_active", true)
     .order("full_path");
 
   if (error) throw error;
 
-  const categoriesByEntity: Record<string, Array<{ id: string; full_path: string; name: string }>> = {};
-  for (const row of data ?? []) {
+  const enriched = await attachCategoryQboMeta(supabase, data ?? []);
+  const categoriesByEntity: Record<string, CategoryPickerRow[]> = {};
+  for (const row of enriched) {
     const slug = row.entity.slug;
     if (!categoriesByEntity[slug]) {
       categoriesByEntity[slug] = [];
     }
-    categoriesByEntity[slug].push({
-      id: row.id,
-      full_path: row.full_path,
-      name: row.name,
-    });
+    categoriesByEntity[slug].push(row);
   }
 
   return categoriesByEntity;
+}
+
+export type CategoryPickerRow = {
+  id: string;
+  full_path: string;
+  name: string;
+  kind: string | null;
+  parent_id: string | null;
+  hasChildren: boolean;
+  allowParentPost: boolean;
+  qboAccount: string | null;
+  mappingStatus: string | null;
+};
+
+async function attachCategoryQboMeta<T extends { id: string; parent_id: string | null }>(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  rows: T[],
+): Promise<Array<T & Pick<CategoryPickerRow, "hasChildren" | "allowParentPost" | "qboAccount" | "mappingStatus">>> {
+  const childIds = new Set(rows.map((row) => row.parent_id).filter((id): id is string => Boolean(id)));
+  const db = supabase as unknown as SupabaseClient;
+  const { data, error } = await db
+    .from("category_mappings")
+    .select("category_id, status, qbo_account_full_name, allow_parent_post");
+  const mappingsReady = !error;
+  const byCategory = new Map(
+    ((data ?? []) as Array<{
+      category_id: string;
+      status: string;
+      qbo_account_full_name: string | null;
+      allow_parent_post: boolean;
+    }>).map((row) => [row.category_id, row]),
+  );
+  return rows.map((row) => {
+    const mapping = byCategory.get(row.id);
+    return {
+      ...row,
+      hasChildren: childIds.has(row.id),
+      allowParentPost: mappingsReady ? Boolean(mapping?.allow_parent_post) : true,
+      qboAccount: mapping?.qbo_account_full_name ?? null,
+      mappingStatus: mapping?.status ?? null,
+    };
+  });
 }
 
 export async function getEntityTransactions(
