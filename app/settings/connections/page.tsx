@@ -118,7 +118,7 @@ export default async function ConnectionsPage() {
                   holding its place in your history until they do. Not every account has to be
                   mapped — click <strong>Map accounts</strong> and settle each one, either by
                   pointing it at a Hundie account or by marking it{" "}
-                  <strong>Don't track this account</strong> if it should never be in the
+                  <strong>Don&apos;t track this account</strong> if it should never be in the
                   ledger. Then <strong>Sync now</strong> — the flag clears on the next sync, not
                   when you save. Accounts already mapped keep importing normally.
                 </p>
@@ -127,7 +127,7 @@ export default async function ConnectionsPage() {
                 {c.links.length === 0 ? (
                   <p className="pt-3 text-sm text-muted-foreground">
                     No accounts from this bank feed a Hundie account. Use{" "}
-                    <strong>Map accounts</strong> below — that's also where accounts marked not
+                    <strong>Map accounts</strong> below — that&apos;s also where accounts marked not
                     tracked are listed.
                   </p>
                 ) : (
@@ -184,7 +184,7 @@ export default async function ConnectionsPage() {
       {encFingerprint ? (
         <p className="text-xs text-muted-foreground">
           Encryption-key fingerprint <code className="font-mono">{encFingerprint}</code> — record
-          this. If it ever changes, saved tokens can't be decrypted and banks must be removed
+          this. If it ever changes, saved tokens can&apos;t be decrypted and banks must be removed
           and re-linked.
         </p>
       ) : null}
