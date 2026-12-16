@@ -6,7 +6,8 @@ import { GBSL_CATEGORY_MAP } from "@/lib/qbo/gbsl-map";
 import { matchLoanLender, splitLoanAmounts, suggestedMonthlyInterest } from "@/lib/qbo/loan-split";
 import { parentPostPolicy } from "@/lib/qbo/parent-post";
 import { qboTxnRef } from "@/lib/qbo/txn-ref";
-import { isMobileUserAgent, landingPathForUserAgent } from "@/lib/mobile-landing";
+import manifest from "@/app/manifest";
+import { isMobileUserAgent, landingPathForUserAgent, standaloneCaptureLaunchTarget } from "@/lib/mobile-landing";
 import type { ExportPlanLine } from "@/lib/qbo/export-plan";
 
 function line(partial: Partial<ExportPlanLine> & Pick<ExportPlanLine, "date" | "amount">): ExportPlanLine {
@@ -221,6 +222,43 @@ describe("mobile landing", () => {
     );
     expect(isMobileUserAgent("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)")).toBe(false);
     expect(landingPathForUserAgent("Mozilla/5.0 (Macintosh)")).toBe("/review");
+  });
+
+  it("sends a home-screen launch that still opens Capture over to Accounts", () => {
+    expect(
+      standaloneCaptureLaunchTarget({
+        standalone: true,
+        navigationPath: "/capture",
+        navigationType: "navigate",
+      }),
+    ).toBe("/settings/accounts");
+    expect(
+      standaloneCaptureLaunchTarget({
+        standalone: true,
+        navigationPath: "/capture",
+        navigationType: "reload",
+      }),
+    ).toBeNull();
+    expect(
+      standaloneCaptureLaunchTarget({
+        standalone: false,
+        navigationPath: "/capture",
+        navigationType: "navigate",
+      }),
+    ).toBeNull();
+    expect(
+      standaloneCaptureLaunchTarget({
+        standalone: true,
+        navigationPath: "/settings/accounts",
+        navigationType: "navigate",
+      }),
+    ).toBeNull();
+  });
+
+  it("starts the installed app at the site root so a phone can be sent to Accounts", () => {
+    const webApp = manifest();
+    expect(webApp.start_url).toBe("/");
+    expect(webApp.scope).toBe("/");
   });
 });
 

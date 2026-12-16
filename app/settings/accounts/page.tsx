@@ -15,7 +15,7 @@ export default async function AccountSettingsPage() {
         <p className="hidden text-sm font-medium text-primary lg:block">Settings</p>
         <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">Accounts</h1>
         <p className="max-w-2xl text-sm text-muted-foreground lg:hidden">
-          Tap a card to open it. Tap the strip again, swipe down, or tap outside to close it.
+          Tap a card to open it. Swipe down, press Escape, or tap outside to close it.
         </p>
         <p className="hidden max-w-2xl text-sm text-muted-foreground lg:block">
           Front shows the last four digits and entity. Flip, then click a number to reveal card number, expiration, and
